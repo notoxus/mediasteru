@@ -1,19 +1,6 @@
 # 🚀 Installation Guide
 
-Choose the Electron desktop package for the modern desktop client or the Java
-portable package to use the existing Swing app. Both releases bundle the media
-tools they need; only the Java package includes a trimmed JRE.
-
-## Step 1: Requirements
-
-* **Java Portable only:** No system Java installation is required; a trimmed
-  Java 21 Runtime Environment is bundled with the package.
-* **Browser Hunting:** The Java desktop app supports Chromium-based browsers,
-  including Helium, Google Chrome, Chromium, Brave, Microsoft Edge, Vivaldi,
-  Opera, Thorium, and compatible derivatives. Electron includes its own Hunting
-  browser.
-
-## Step 2: Installing the App
+## Installing the App
 
 1. Navigate to the **[Releases](https://github.com/notoxus/mediasteru/releases)** page of this repository.
 2. Choose the Electron package or the Java Portable package for your OS and

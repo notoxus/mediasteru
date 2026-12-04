@@ -22,35 +22,30 @@ jobs:
             target: win32-x64
             jre: jre
             archive_suffix: Portable-Windows-x64.zip
-            electron_suffix: Electron-Windows-x64.zip
           - id: macos-intel
             label: macOS Intel
             runner: macos-15-intel
             target: darwin-x64
             jre: jre-mac-x64
             archive_suffix: Portable-macOS-Intel-x64.tar.gz
-            electron_suffix: Electron-macOS-Intel-x64.tar.gz
           - id: macos-apple-silicon
             label: macOS Apple Silicon
             runner: macos-15
             target: darwin-arm64
             jre: jre-mac-arm
             archive_suffix: Portable-macOS-Apple-Silicon-arm64.tar.gz
-            electron_suffix: Electron-macOS-Apple-Silicon-arm64.tar.gz
           - id: linux-x64
             label: Linux x64
             runner: ubuntu-latest
             target: linux-x64
             jre: jre-linux-x64
             archive_suffix: Portable-Linux-x64.tar.gz
-            electron_suffix: Electron-Linux-x64.tar.gz
           - id: linux-arm64
             label: Linux ARM64
             runner: ubuntu-24.04-arm
             target: linux-arm64
             jre: jre-linux-arm
             archive_suffix: Portable-Linux-ARM64.tar.gz
-            electron_suffix: Electron-Linux-ARM64.tar.gz
 
     steps:
       - uses: actions/checkout@v5
@@ -93,42 +88,11 @@ jobs:
       - name: Verify synchronized engine tools
         run: node scripts/sync-tools.mjs --target=${{ matrix.target }} --check
 
-      - name: Install Electron packaging dependencies
-        working-directory: electron
-        run: npm install
-
-      - name: Build Electron application
-        working-directory: electron
-        run: npm run build
-
-      - name: Package Electron application
-        working-directory: electron
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          VERSION: ${{ steps.version.outputs.VERSION }}
-        run: npm run package:release -- --target="$TARGET" --version="$VERSION"
-
-      - name: Create Electron Windows ZIP
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          ARCHIVE: MediaSteru-${{ github.ref_name }}-${{ matrix.electron_suffix }}
-        run: Compress-Archive -Path 'dist/electron/MediaSteru-win32-x64' -DestinationPath "dist/$env:ARCHIVE"
-
-      - name: Create Electron macOS/Linux archive
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          ARCHIVE: MediaSteru-${{ github.ref_name }}-${{ matrix.electron_suffix }}
-        run: tar -czf "dist/$ARCHIVE" -C dist/electron "MediaSteru-$TARGET"
-
       - name: Build the desktop application
         shell: bash
         run: |
           chmod +x ./gradlew
-          ./gradlew clean :desktop:bootJar
+          ./gradlew clean jar
 
       - name: Build the platform-specific trimmed JRE
         shell: bash
@@ -136,19 +100,12 @@ jobs:
           JRE_DIRECTORY: ${{ matrix.jre }}
           VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          analysis_dir="build/runtime-analysis"
-          mkdir -p "$analysis_dir"
-          (
-            cd "$analysis_dir"
-            jar xf "$GITHUB_WORKSPACE/desktop/build/libs/MediaSteru-$VERSION.jar"
-          )
           modules=$(jdeps \
             --multi-release 21 \
             --ignore-missing-deps \
             --recursive \
             --print-module-deps \
-            --class-path "$analysis_dir/BOOT-INF/lib/*" \
-            "$analysis_dir/BOOT-INF/classes")
+            "$GITHUB_WORKSPACE/build/libs/MediaSteru-$VERSION.jar")
           if [[ -z "$modules" ]]; then
             echo "jdeps did not detect any Java modules for the application."
             exit 1
@@ -177,7 +134,7 @@ jobs:
         run: |
           stage="dist/MediaSteru"
           mkdir -p "$stage/tools"
-          cp "desktop/build/libs/MediaSteru-$VERSION.jar" "$stage/MediaSteru.jar"
+          cp "build/libs/MediaSteru-$VERSION.jar" "$stage/MediaSteru.jar"
           cp tools-manifest.json "$stage/tools-manifest.json"
           cp -R "tools/$JRE_DIRECTORY" "$stage/$JRE_DIRECTORY"
           if [[ "$BUILD_OS" == "Windows" ]]; then
@@ -199,6 +156,33 @@ jobs:
               fs.copyFileSync(source, path.join("dist/MediaSteru/tools", asset.output));
             }
           '
+
+      - name: Smoke test packaged desktop app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          JRE_DIRECTORY: ${{ matrix.jre }}
+        run: >-
+          & "dist/MediaSteru/$env:JRE_DIRECTORY/bin/java.exe"
+          -jar "dist/MediaSteru/MediaSteru.jar" --smoke-test
+
+      - name: Smoke test packaged desktop app (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          JRE_DIRECTORY: ${{ matrix.jre }}
+        run: >-
+          "dist/MediaSteru/$JRE_DIRECTORY/bin/java"
+          -jar dist/MediaSteru/MediaSteru.jar --smoke-test
+
+      - name: Smoke test packaged desktop app (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          JRE_DIRECTORY: ${{ matrix.jre }}
+        run: >-
+          xvfb-run -a "dist/MediaSteru/$JRE_DIRECTORY/bin/java"
+          -jar dist/MediaSteru/MediaSteru.jar --smoke-test
 
       - name: Create Windows ZIP
         if: runner.os == 'Windows'
@@ -222,9 +206,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mediasteru-release-${{ matrix.id }}
-          path: |
-            dist/MediaSteru-${{ github.ref_name }}-${{ matrix.archive_suffix }}
-            dist/MediaSteru-${{ github.ref_name }}-${{ matrix.electron_suffix }}
+          path: dist/MediaSteru-${{ github.ref_name }}-${{ matrix.archive_suffix }}
           if-no-files-found: error
 
   publish:

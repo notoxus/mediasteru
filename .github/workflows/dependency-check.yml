@@ -33,4 +33,4 @@ jobs:
       - name: Verify Gradle can compile
         run: |
           chmod +x ./gradlew
-          ./gradlew clean bootJar
+          ./gradlew clean jar

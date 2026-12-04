@@ -20,15 +20,13 @@ function match(text, pattern, label) {
   return value;
 }
 
-// Chỉ đọc các file của Spring Boot Engine
-const [gradleKts, gradleGroovy, coreProperties, rootProperties, readme] = await Promise.all([
+const [gradleKts, gradleGroovy, rootProperties, readme] = await Promise.all([
   read('build.gradle.kts'),
   read('build.gradle'),
-  read('core/src/main/resources/version.properties'),
   read('src/main/resources/version.properties'),
   read('README.md')
 ]);
-const properties = coreProperties || rootProperties;
+const properties = rootProperties;
 
 let buildVersion = null;
 if (gradleKts) {

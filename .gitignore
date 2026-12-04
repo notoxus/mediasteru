@@ -20,6 +20,7 @@ tools/.tool-state.json
 .metadata
 .project
 .classpath
+.vscode
 
 # Ignore Gradle project-specific cache directory
 .gradle
@@ -32,6 +33,7 @@ electron/dist/
 
 # Root orphan lockfile
 package-lock.json
+/node_modules/
 
 # OS generated
 .DS_Store
@@ -44,7 +46,3 @@ keystore/*.jks
 keystore/*.keystore
 keystore.properties
 **/keystore.properties
-android/.gradle/
-android/app/build/
-android/build/
-.cxx/

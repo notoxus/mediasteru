@@ -44,7 +44,7 @@ fi
 
 echo "Bumping to v$NEW ..."
 
-# --- Gradle (Spring Boot VJ Desktop) ---
+# --- Gradle (Java Swing desktop app) ---
 if [ -f build.gradle.kts ]; then
     sed_in_place "s/^(version = \")[^\"]+(\")/\1$NEW\2/" build.gradle.kts
     echo "  Updated build.gradle.kts"
@@ -54,24 +54,12 @@ elif [ -f build.gradle ]; then
 fi
 
 # --- Properties ---
-for prop in core/src/main/resources/version.properties desktop/src/main/resources/version.properties src/main/resources/version.properties; do
+for prop in src/main/resources/version.properties; do
     if [ -f "$prop" ]; then
         echo "version=$NEW" > "$prop"
         echo "  Updated $prop"
     fi
 done
-
-# --- Electron ---
-if [ -f electron/package.json ]; then
-    sed_in_place "s/(\"version\": \")[^\"]+(\")/\1$NEW\2/" electron/package.json
-    echo "  Updated electron/package.json"
-fi
-
-# --- Android ---
-if [ -f android/app/build.gradle.kts ]; then
-    sed_in_place "s/(versionName = \")[^\"]+(\")/\1$NEW\2/" android/app/build.gradle.kts
-    echo "  Updated android/app/build.gradle.kts"
-fi
 
 # --- Docs ---
 if [ -f Installation.md ]; then

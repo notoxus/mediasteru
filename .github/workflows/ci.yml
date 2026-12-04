@@ -7,7 +7,7 @@ on:
 
 jobs:
   java:
-    name: Spring Boot Engine build
+    name: Java desktop build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -24,4 +24,4 @@ jobs:
       - name: Build with Gradle
         run: |
           chmod +x ./gradlew
-          ./gradlew clean bootJar
+          ./gradlew clean jar

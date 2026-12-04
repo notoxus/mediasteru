@@ -18,13 +18,12 @@
           mpv
           yt-dlp
           ffmpeg
-          docker
-          docker-compose
           nodejs
           electron
         ];
 
         shellHook = ''
+          export JAVA_HOME="${pkgs.jdk21}/lib/openjdk"
           export ELECTRON_SKIP_BINARY_DOWNLOAD=1
           export ELECTRON_OVERRIDE_DIST_PATH="${pkgs.electron}/bin"
           # If u use niri
