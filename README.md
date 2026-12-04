@@ -1,8 +1,35 @@
-# MediaSteru: Media Manipulation
+<table>
+  <tr>
+    <td align="left" width="240" style="border: none;">
+      <img src="src/main/resources/logo.png" alt="Media Steru Logo" width="192" />
+    </td>
+    <td align="left" style="border: none;">
+      <h2>Media Steru</h2>
+      <p>
+        <b>Media Steru</b><br/>
+        <i>メディアステル</i>
+      </p>
+      <p>
+        <i>&gt; Media Hunting and Manipulation - Desktop App</i>
+      </p>
+    </td>
+  </tr>
+</table>
 
-![Version](https://img.shields.io/github/v/release/notoxus/mediasteru)
+<p align="left">
+  <a href="https://github.com/notoxus/mediasteru/commits">
+    <img src="https://img.shields.io/github/last-commit/notoxus/mediasteru?style=for-the-badge&labelColor=FFE4B5&color=FDF5E6&logo=git&logoColor=070722&label=commit" alt="Last commit" />
+  </a>
+  <a href="https://github.com/notoxus/mediasteru/releases/latest">
+    <img src="https://img.shields.io/github/v/release/notoxus/mediasteru?style=for-the-badge&labelColor=FFE4B5&color=FDF5E6&logo=github&logoColor=070722&label=release" alt="Latest release" />
+  </a>
+</p>
 
-> Download, hunt, trim and cue media, all from one desktop engine.
+> [!NOTE]
+> A lightweight cross-platform app built for media professionals (video editor) who need a fast utility to download and customize videos; saving time and boosting workflow efficiency. It also caters to movie holic on a tight budget, btw. However, we still encourage you to buy official licenses to support filmmakers and creators, and to respect their intellectual effort.
+
+> [!WARNING]
+> Do not misuse the app for commercial gain or profiteering.
 
 ## Main Functions
 

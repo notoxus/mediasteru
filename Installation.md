@@ -6,7 +6,7 @@ Navigate to the **[Releases](https://github.com/notoxus/mediasteru/releases)** p
 
 ## 📂 Package Structure (What's Inside)
 
-The Java Portable archive contains:
+The Java archive contains:
 
 * **Core App:** `MediaSteru.jar` — the main compiled application.
 * **Launcher Script:** `run.bat` (Windows) or `run.sh` (Mac/Linux) — starts the app.
@@ -21,7 +21,7 @@ The Java Portable archive contains:
 
 ### For Windows Users
 
-1. Extract the `...-Portable-Windows-x64.zip` archive to any folder.
+1. Extract the `...-Windows-x64.zip` archive to any folder.
 2. **Double-click `run.bat`** to launch the app.
 
 > The launcher silently checks for the bundled JRE. If it's missing for any reason, it will download and install it automatically before launching.
