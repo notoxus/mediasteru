@@ -64,7 +64,8 @@
 2. Pick the format and quality, optionally trim a section, then download.
 3. For streams that cannot be found by URL, open the Hunting browser and play the media (see below).
 
-> ⚠️ **Caution:** to help you avoid leaking sensitive data or downloading malware, MediaSteru always shows an overlay so you can review captured streams before downloading.
+> [!CAUTION]
+> to help you avoid leaking sensitive data or downloading malware, MediaSteru always shows an overlay so you can review captured streams before downloading.
 
 ## Trimming
 
@@ -102,4 +103,4 @@ MediaSteru downloads and uses these tools, each under its own license:
 MediaSteru is intended for content you have the right to download. You are responsible for complying with the terms of service of the websites you use and with the copyright laws in your country.
 
 ## License
-
+[MIT](https://github.com/notoxus/mediasteru/blob/main/LICENSE)
