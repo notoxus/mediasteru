@@ -27,19 +27,13 @@ tools/.tool-state.json
 
 # Ignore Gradle build output directory
 build
-
-# Electron build output
-electron/dist/
-
-# Root orphan lockfile
-package-lock.json
-/node_modules/
+/bin/
 
 # OS generated
 .DS_Store
 Thumbs.db
 
-# Android & Keystores
+# Keystores
 *.jks
 *.keystore
 keystore/*.jks

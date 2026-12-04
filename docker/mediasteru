@@ -1,0 +1,91 @@
+#!/bin/sh
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROJECT_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+COMPOSE_FILE="$SCRIPT_DIR/compose.yaml"
+HOST_PORT=${MEDIASTERU_HOST_PORT:-8765}
+API_URL="http://127.0.0.1:$HOST_PORT"
+
+if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+	ENGINE=docker
+elif command -v podman >/dev/null 2>&1 && podman compose version >/dev/null 2>&1; then
+	ENGINE=podman
+else
+	echo "Docker Compose or Podman Compose is required." >&2
+	exit 1
+fi
+
+compose() {
+	"$ENGINE" compose -f "$COMPOSE_FILE" "$@"
+}
+
+download() {
+	url=${1:?Usage: mediasteru download URL [mp4|mkv|mp3] [quality]}
+	format=${2:-${MEDIASTERU_DEFAULT_FORMAT:-mp4}}
+	quality=${3:-${MEDIASTERU_DEFAULT_QUALITY:-1080}}
+	curl -fsS -X POST \
+		-H 'Content-Type: application/x-www-form-urlencoded' \
+		--data-urlencode "url=$url" \
+		--data-urlencode "format=$format" \
+		--data-urlencode "quality=$quality" \
+		"$API_URL/download"
+}
+
+tui() {
+	while :; do
+		printf '\nMediaSteru container\n[s]tatus  [d]ownload  [q]uit\n> '
+		IFS= read -r choice || return 0
+		case "$choice" in
+			s|S) "$0" status ;;
+			d|D)
+				printf 'URL: '
+				IFS= read -r url || return 0
+				printf 'Format [mp4]: '
+				IFS= read -r format || return 0
+				printf 'Quality [1080]: '
+				IFS= read -r quality || return 0
+				download "$url" "${format:-mp4}" "${quality:-1080}"
+				;;
+			q|Q) return 0 ;;
+			*) echo "Choose s, d, or q." ;;
+		esac
+	done
+}
+
+command_name=${1:-help}
+if [ "$#" -gt 0 ]; then shift; fi
+case "$command_name" in
+	up|start)
+		mkdir -p "$PROJECT_ROOT/downloads"
+		export MEDIASTERU_UID=${MEDIASTERU_UID:-$(id -u)}
+		export MEDIASTERU_GID=${MEDIASTERU_GID:-$(id -g)}
+		compose up -d --build "$@"
+		;;
+	update)
+		mkdir -p "$PROJECT_ROOT/downloads"
+		export MEDIASTERU_UID=${MEDIASTERU_UID:-$(id -u)}
+		export MEDIASTERU_GID=${MEDIASTERU_GID:-$(id -g)}
+		compose up -d --build "$@"
+		;;
+	down|stop) compose down "$@" ;;
+	status) curl -fsS "$API_URL/status" ;;
+	download) download "$@" ;;
+	logs) compose logs -f "$@" ;;
+	tui) tui ;;
+	help|-h|--help)
+		cat <<'EOF'
+Usage: docker/mediasteru COMMAND
+
+Commands:
+  up                 Build and start the headless service
+  update             Rebuild and restart the service
+  down               Stop the service
+  status             Show active and queued downloads
+  download URL       Queue a download (optional: format, quality)
+  logs               Follow service logs
+  tui                Open a small interactive terminal menu
+EOF
+		;;
+	*) echo "Unknown command: $command_name" >&2; exit 2 ;;
+esac

@@ -1,21 +1,8 @@
-# 🚀 Installation Guide
+# Installation Guide
 
 ## Installing the App
 
-1. Navigate to the **[Releases](https://github.com/notoxus/mediasteru/releases)** page of this repository.
-2. Choose the Electron package or the Java Portable package for your OS and
-   architecture. Replace `vX.Y.Z` with the release version:
-   * **Windows x64:** `MediaSteru-vX.Y.Z-Electron-Windows-x64.zip` or
-     `MediaSteru-vX.Y.Z-Portable-Windows-x64.zip`
-   * **macOS Intel:** `MediaSteru-vX.Y.Z-Electron-macOS-Intel-x64.tar.gz` or
-     `MediaSteru-vX.Y.Z-Portable-macOS-Intel-x64.tar.gz`
-   * **macOS Apple Silicon:** `MediaSteru-vX.Y.Z-Electron-macOS-Apple-Silicon-arm64.tar.gz` or
-     `MediaSteru-vX.Y.Z-Portable-macOS-Apple-Silicon-arm64.tar.gz`
-   * **Linux x64:** `MediaSteru-vX.Y.Z-Electron-Linux-x64.tar.gz` or
-     `MediaSteru-vX.Y.Z-Portable-Linux-x64.tar.gz`
-   * **Linux ARM64:** `MediaSteru-vX.Y.Z-Electron-Linux-ARM64.tar.gz` or
-     `MediaSteru-vX.Y.Z-Portable-Linux-ARM64.tar.gz`
-   * **Android companion:** Download the APK from the [mediasteru-clients releases](https://github.com/notoxus/mediasteru-clients/releases). Its version is independent of the desktop host release.
+Navigate to the **[Releases](https://github.com/notoxus/mediasteru/releases)** page of this repository.
 
 ## 📂 Package Structure (What's Inside)
 
@@ -30,7 +17,7 @@ The Java Portable archive contains:
 
 ---
 
-## Step 3: Run the Application
+## Run the Application
 
 ### For Windows Users
 
@@ -68,49 +55,35 @@ MEDIASTERU_UI_SCALE=150% ./run.sh
 # or use 1.0 to restore the unscaled size
 ```
 
-### For Android Companion Users
-
-Install the `-remote-desktop.apk` file and allow installation from unknown sources when prompted. The phone and desktop must be on the same local network, and the desktop app must be running.
-
-## Electron Desktop and Terminal Client
-
-Extract the Electron archive and launch the `MediaSteru` app or executable
-inside it. The package includes the platform-specific media tools. These initial
-packages are unsigned, and macOS builds are not notarized, so the OS may show a
-first-launch security prompt. The Rust terminal client remains a developer build;
-build and start Electron first, then run the terminal client in another terminal:
-
-```bash
-cd electron
-npm install
-npm start
-
-# In another terminal, from the repository root:
-cargo run --manifest-path cli/Cargo.toml -- tui
-```
-
-See [`electron/README.md`](electron/README.md) and [`cli/README.md`](cli/README.md) for details.
-
 ## Docker / Podman Headless Installation
 
-The container edition runs MediaSteru as a background service and includes the terminal client. It does not require Java, Node.js, Rust, Electron, yt-dlp, FFmpeg, or Deno on the host.
+The container runs MediaSteru's headless download service. It includes the Java runtime and platform-specific `yt-dlp`, `ffmpeg`, and `deno` tools; the host needs Docker Compose or Podman Compose and `curl` for the command helper.
 
 ```bash
 git clone https://github.com/notoxus/mediasteru.git
 cd mediasteru
-mkdir -p downloads
-docker compose up -d
-alias mediasteru="$PWD/docker/mediasteru"
-
-mediasteru status
-mediasteru tui
+./docker/mediasteru up
+./docker/mediasteru status
+./docker/mediasteru download "https://example.com/video" mp4 1080
+./docker/mediasteru tui
 ```
 
-Use `docker compose pull && docker compose up -d` to update. Files are written to `./downloads`, while the media library and logs persist in the `mediasteru-data` Docker volume.
+Downloads are written to `./downloads`. The service listens on `127.0.0.1:8765` by default; set `MEDIASTERU_HOST_PORT` to use another local port. Use `./docker/mediasteru update` to rebuild and restart, and `./docker/mediasteru down` to stop it.
 
-Set `MEDIASTERU_HOST_PORT=9876` before `docker compose up -d` when the default host port `8765` is already occupied. For a local image build, use `MEDIASTERU_IMAGE=mediasteru:local docker compose up -d --build`.
+## Nix Development Environment
 
-The container is intended for direct downloads, CLI/TUI use, and Android Companion submissions. Use the Electron or Swing desktop client when you need an interactive Hunting browser; containerized mpv playback is not connected to the host desktop.
+The flake provides a development shell for `x86_64-linux` with Java 21, Gradle, mpv, yt-dlp, FFmpeg, and Node.js for synchronizing release tools.
+
+```bash
+nix develop
+./gradlew run
+```
+
+To build the standalone application JAR instead, run:
+
+```bash
+./gradlew clean jar
+```
 
 ---
 

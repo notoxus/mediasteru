@@ -1,0 +1,18 @@
+services:
+  mediasteru:
+    image: mediasteru:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    init: true
+    user: "${MEDIASTERU_UID:-1000}:${MEDIASTERU_GID:-1000}"
+    ports:
+      - "127.0.0.1:${MEDIASTERU_HOST_PORT:-8765}:8765"
+    environment:
+      HOME: /tmp
+      MEDIASTERU_DOWNLOAD_DIR: /downloads
+      MEDIASTERU_DEFAULT_FORMAT: ${MEDIASTERU_DEFAULT_FORMAT:-mp4}
+      MEDIASTERU_DEFAULT_QUALITY: ${MEDIASTERU_DEFAULT_QUALITY:-1080}
+    volumes:
+      - ../downloads:/downloads

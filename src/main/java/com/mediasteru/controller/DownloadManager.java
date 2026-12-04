@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -29,6 +30,8 @@ public class DownloadManager {
 	private final Thread queueWorker;
 	private final Set<String> analyzingUrls = ConcurrentHashMap.newKeySet();
 	private final ExecutorService executor = Executors.newFixedThreadPool(10);
+	private final AtomicInteger activeDownloads = new AtomicInteger();
+	private final AtomicInteger directDownloadIds = new AtomicInteger();
 
 	public DownloadManager() {
 		this.queueWorker = new Thread(this::processQueue, "download-queue-worker");
@@ -42,6 +45,20 @@ public class DownloadManager {
 
 	public DownloadStrategy getStrategy() {
 		return strategy;
+	}
+
+	public int enqueueDownload(String url, String savePath, String format, String quality) {
+		int id = directDownloadIds.incrementAndGet();
+		downloadQueue.add(new DownloadTask(url, savePath, format, quality, null, false, id));
+		return id;
+	}
+
+	public int getQueuedDownloadCount() {
+		return downloadQueue.size();
+	}
+
+	public int getActiveDownloadCount() {
+		return activeDownloads.get();
 	}
 
 	public void setUiBridge(DownloadUiBridge bridge) {
@@ -97,8 +114,16 @@ public class DownloadManager {
 
 	private void processQueue() {
 		while (true) {
+			DownloadTask task;
 			try {
-				DownloadTask task = downloadQueue.take();
+				task = downloadQueue.take();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				break;
+			}
+
+			activeDownloads.incrementAndGet();
+			try {
 				int remaining = downloadQueue.size();
 				System.out.println("\n==================================");
 				if (uiBridge != null) {
@@ -161,13 +186,12 @@ public class DownloadManager {
 					strategy.startDownload(task.url, task.savePath, task.format, task.trimSection, task.preciseCut,
 							taskObserver, task.referer, task.requestHeaders, task.quality);
 				}
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				break;
 			} catch (Exception e) {
 				System.err.println("[Queue] Error: " + e.getMessage());
 				if (uiBridge != null)
 					uiBridge.onLog("[Queue Error] " + e.getMessage());
+			} finally {
+				activeDownloads.decrementAndGet();
 			}
 		}
 	}

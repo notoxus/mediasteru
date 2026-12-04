@@ -20,6 +20,12 @@ public class Program {
 
 	public static void main(String[] args) {
 		AppLogger.install();
+		if (args.length == 1 && "--server".equals(args[0])) {
+			System.setProperty("java.awt.headless", "true");
+			startHeadlessServer();
+			return;
+		}
+
 		FlatDarculaLaf.setup();
 		AppTheme.install();
 		configureUiScale();
@@ -50,6 +56,13 @@ public class Program {
 
 			gui.setVisible(true);
 		});
+	}
+
+	private static void startHeadlessServer() {
+		DownloadManager manager = new DownloadManager();
+		manager.setStrategy(new NecessaryToolsAdapter());
+		new LocalHttpServer(manager, true).start();
+		System.out.println("[Server] Headless download service is ready.");
 	}
 
 	private static void runSmokeTest() {
