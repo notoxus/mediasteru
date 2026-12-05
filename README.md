@@ -103,4 +103,4 @@ MediaSteru downloads and uses these tools, each under its own license:
 MediaSteru is intended for content you have the right to download. You are responsible for complying with the terms of service of the websites you use and with the copyright laws in your country.
 
 ## License
-[MIT](https://github.com/notoxus/mediasteru/blob/main/LICENSE)
+[GPL-3.0](https://github.com/notoxus/mediasteru/blob/main/LICENSE)
