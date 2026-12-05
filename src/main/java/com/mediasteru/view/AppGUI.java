@@ -1,16 +1,22 @@
 package com.mediasteru.view;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Desktop;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
@@ -20,8 +26,13 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,12 +40,15 @@ import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListSelectionModel;
 import javax.swing.JButton;
+import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JToggleButton;
+import javax.swing.Icon;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -47,13 +61,18 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableRowSorter;
 
 import com.mediasteru.controller.AppLogger;
 import com.mediasteru.controller.BrowserController;
 import com.mediasteru.controller.DownloadManager;
+import com.mediasteru.controller.LibraryRepository;
 import com.mediasteru.controller.UpdateChecker;
+import com.mediasteru.model.LibraryItem;
 import com.formdev.flatlaf.util.UIScale;
+import com.formdev.flatlaf.icons.FlatSearchIcon;
+import com.formdev.flatlaf.ui.FlatLineBorder;
 
 public class AppGUI extends JFrame {
 	private static final long serialVersionUID = 1L;
@@ -70,6 +89,13 @@ public class AppGUI extends JFrame {
 	private Timer statusResetTimer;
 	private Consumer<String> diagnosticLogListener;
 	private JButton btnDownloadSelected, btnClearAll;
+	private final LibraryRepository libraryRepository = new LibraryRepository();
+	private DefaultTableModel libraryModel;
+	private JTable libraryTable;
+	private TableRowSorter<DefaultTableModel> librarySorter;
+	private Process mpvProcess;
+	private String playingPath;
+	private final String mpvExecutable = findMpv();
 
 	private final DownloadManager manager;
 
@@ -91,40 +117,88 @@ public class AppGUI extends JFrame {
 		}
 		setInitialWindowSize();
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowClosing(WindowEvent e) {
+				if (mpvProcess != null && mpvProcess.isAlive())
+					mpvProcess.destroy();
+			}
+		});
 		setLocationRelativeTo(null);
 		getContentPane().setBackground(AppTheme.BACKGROUND);
-		setLayout(new BorderLayout(10, 10));
+		setLayout(new BorderLayout(0, 0));
 
-		JPanel topPanel = new JPanel(new BorderLayout(10, 9));
-		topPanel.setBorder(BorderFactory.createEmptyBorder(12, 16, 2, 16));
+		JPanel topPanel = new JPanel(new BorderLayout(0, 14));
+		topPanel.setBorder(BorderFactory.createEmptyBorder(16, 20, 10, 20));
+		Color subtleBorder = UIManager.getColor("Component.borderColor");
+		if (subtleBorder == null) {
+			subtleBorder = new Color(55, 65, 81);
+		}
+		float thinStroke = 1f / UIScale.getUserScaleFactor();
 
 		JPanel brandPanel = new JPanel(new BorderLayout(10, 0));
-		brandPanel.setOpaque(false);
+		brandPanel.setOpaque(true);
+		brandPanel.setBackground(AppTheme.PANEL);
+		brandPanel.putClientProperty("FlatLaf.style", "arc: 12");
+		brandPanel.setBorder(new FlatLineBorder(new Insets(6, 10, 6, 14), subtleBorder, thinStroke, 12));
+
 		URL brandIconUrl = getClass().getResource("/logo.png");
 		if (brandIconUrl != null) {
 			ImageIcon logo = new ImageIcon(Toolkit.getDefaultToolkit().getImage(brandIconUrl)
-					.getScaledInstance(UIScale.scale(38), UIScale.scale(38), Image.SCALE_SMOOTH));
+					.getScaledInstance(UIScale.scale(32), UIScale.scale(32), Image.SCALE_SMOOTH));
 			JLabel logoLabel = new JLabel(logo);
 			brandPanel.add(logoLabel, BorderLayout.WEST);
 		}
-		JPanel brandText = new JPanel(new GridLayout(2, 1, 0, 1));
+
+		JPanel brandText = new JPanel(new GridLayout(2, 1, 0, 0));
 		brandText.setOpaque(false);
-		JLabel brandName = new JLabel("MediaSteru");
-		brandName.setFont(brandName.getFont().deriveFont(Font.BOLD, 18f));
+		JLabel brandName = new JLabel("Media Steru");
+		brandName.setFont(brandName.getFont().deriveFont(Font.BOLD, 28f));
 		brandName.setForeground(AppTheme.TEXT);
 		JLabel brandSubtitle = new JLabel("— メディアステル —");
-		brandSubtitle.setFont(brandSubtitle.getFont().deriveFont(10f));
+		brandSubtitle.setFont(brandSubtitle.getFont().deriveFont(16f));
 		brandSubtitle.setForeground(AppTheme.MUTED);
 		brandText.add(brandName);
 		brandText.add(brandSubtitle);
 		brandPanel.add(brandText, BorderLayout.CENTER);
-		brandPanel.setBorder(BorderFactory.createEmptyBorder(0, 2, 2, 0));
-		topPanel.add(brandPanel, BorderLayout.NORTH);
 
-		JPanel inputPanel = new JPanel(new BorderLayout(8, 0));
-		JLabel urlLabel = new JLabel("›");
+		JPanel brandWrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		brandWrapper.setOpaque(false);
+		brandWrapper.add(brandPanel);
+		topPanel.add(brandWrapper, BorderLayout.NORTH);
+
+		JPanel inputPanel = new JPanel(new BorderLayout(UIScale.scale(10), 0));
+		JLabel urlLabel = new JLabel(new Icon() {
+			@Override
+			public int getIconWidth() {
+				return UIScale.scale(12);
+			}
+
+			@Override
+			public int getIconHeight() {
+				return UIScale.scale(20);
+			}
+
+			@Override
+			public void paintIcon(Component c, Graphics g, int x, int y) {
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(AppTheme.CYAN);
+				g2.setStroke(new BasicStroke(Math.max(2f, UIScale.scale(2.2f)),
+						BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				int w = UIScale.scale(6);
+				int h = UIScale.scale(12);
+				int left = x + (getIconWidth() - w) / 2;
+				int top = y + (getIconHeight() - h) / 2;
+				g2.drawLine(left, top, left + w, top + h / 2);
+				g2.drawLine(left + w, top + h / 2, left, top + h);
+				g2.dispose();
+			}
+		});
+		
 		urlLabel.setFont(urlLabel.getFont().deriveFont(Font.BOLD, 24f));
 		urlLabel.setForeground(AppTheme.CYAN);
+		urlLabel.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(6), 0, 0));
 		inputPanel.add(urlLabel, BorderLayout.WEST);
 		urlInput = new JTextField();
 		urlInput.putClientProperty("JTextField.placeholderText", "Paste a video or playlist URL…");
@@ -132,14 +206,14 @@ public class AppGUI extends JFrame {
 		urlInput.setToolTipText("Paste a video URL here, or leave empty to open a capture browser");
 		inputPanel.add(urlInput, BorderLayout.CENTER);
 
-		JPanel commandRow = new JPanel(new BorderLayout(8, 0));
-		JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+		JPanel commandRow = new JPanel(new BorderLayout(10, 0));
+		JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 		btnImportApi = new JButton("Import List");
 		btnImportApi.setToolTipText("Import a JSON episode list for bulk downloads");
-		btnClipboard = new JButton("Paste Link");
+		btnClipboard = new JButton("Paste");
 		btnClipboard.setToolTipText("Parse video URLs from clipboard content");
 
-		btnHunt = new JButton("Hunt / Download");
+		btnHunt = new JButton("Download");
 		btnHunt.setToolTipText("Detect stream URL via browser extension, or download directly");
 		btnHunt.putClientProperty("JButton.buttonType", "roundRect");
 		btnHunt.setBackground(AppTheme.ACCENT);
@@ -153,19 +227,25 @@ public class AppGUI extends JFrame {
 		commandRow.add(btnPanel, BorderLayout.EAST);
 		topPanel.add(commandRow, BorderLayout.CENTER);
 
-		JPanel queuePanel = new JPanel(new BorderLayout());
-		queuePanel.setBorder(BorderFactory.createTitledBorder("Download activity"));
+		JPanel queuePanel = new JPanel(new BorderLayout(0, 10));
+		queuePanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(6, 20, 8, 20),
+				BorderFactory.createCompoundBorder(
+						BorderFactory.createTitledBorder("\u00a0\u00a0Download activity\u00a0\u00a0"),
+						BorderFactory.createEmptyBorder(8, 10, 10, 10))));
 
-		JPanel searchPanel = new JPanel(new BorderLayout(8, 0));
-		searchPanel.setBorder(BorderFactory.createEmptyBorder(4, 8, 6, 8));
+		JPanel searchPanel = new JPanel(new BorderLayout());
+		searchPanel.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
+
 		searchField = new JTextField();
 		searchField.putClientProperty("JTextField.placeholderText", "Search by name or link...");
+		searchField.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon());
+		searchField.putClientProperty("JTextField.showClearButton", true);
 		searchField.setToolTipText("Filter the download queue");
-		searchPanel.add(new JLabel("Search:"), BorderLayout.WEST);
+
 		searchPanel.add(searchField, BorderLayout.CENTER);
 		queuePanel.add(searchPanel, BorderLayout.NORTH);
 
-		String[] columns = { "#", "NAME / LINK", "FORMAT", "STATUS", "PROGRESS", "ACTIONS" };
+		String[] columns = { "#", "NAME/LINK", "FORMAT", "STATUS", "PROGRESS", "ACTIONS" };
 		tableModel = new DefaultTableModel(columns, 0) {
 			@Override
 			public boolean isCellEditable(int row, int column) {
@@ -241,15 +321,28 @@ public class AppGUI extends JFrame {
 		queueTable.getColumnModel().getColumn(0).setMaxWidth(UIScale.scale(50));
 		DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
 		centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+
+		TableCellRenderer baseHeaderRenderer = queueTable.getTableHeader().getDefaultRenderer();
+		TableCellRenderer centerHeaderRenderer = (table, value, isSelected, hasFocus, row, column) -> {
+			Component c = baseHeaderRenderer.getTableCellRendererComponent(table, value, isSelected, hasFocus, row,
+					column);
+			if (c instanceof JLabel) {
+				((JLabel) c).setHorizontalAlignment(SwingConstants.CENTER);
+			}
+			return c;
+		};
+
+		queueTable.getColumnModel().getColumn(0).setPreferredWidth(UIScale.scale(50));
+		queueTable.getColumnModel().getColumn(0).setMaxWidth(UIScale.scale(50));
 		queueTable.getColumnModel().getColumn(0).setCellRenderer(centerRenderer);
-		DefaultTableCellRenderer centerHeaderRenderer = new DefaultTableCellRenderer();
-		centerHeaderRenderer.setHorizontalAlignment(SwingConstants.CENTER);
-		centerHeaderRenderer.setBorder(UIManager.getBorder("TableHeader.cellBorder"));
 		queueTable.getColumnModel().getColumn(0).setHeaderRenderer(centerHeaderRenderer);
-		queueTable.getColumnModel().getColumn(2).setPreferredWidth(UIScale.scale(70));
-		queueTable.getColumnModel().getColumn(2).setMaxWidth(UIScale.scale(70));
-		queueTable.getColumnModel().getColumn(3).setPreferredWidth(UIScale.scale(110));
-		queueTable.getColumnModel().getColumn(3).setMaxWidth(UIScale.scale(130));
+
+		queueTable.getColumnModel().getColumn(2).setMinWidth(UIScale.scale(85));
+		queueTable.getColumnModel().getColumn(2).setPreferredWidth(UIScale.scale(95));
+		queueTable.getColumnModel().getColumn(2).setMaxWidth(UIScale.scale(105));
+		queueTable.getColumnModel().getColumn(2).setCellRenderer(centerRenderer);
+		queueTable.getColumnModel().getColumn(2).setHeaderRenderer(centerHeaderRenderer);
+
 		ProgressRenderer progressRenderer = new ProgressRenderer();
 		queueTable.getColumnModel().getColumn(4).setCellRenderer(progressRenderer);
 
@@ -312,7 +405,8 @@ public class AppGUI extends JFrame {
 				if (viewRow >= 0 && viewRow < queueTable.getRowCount() && column != 5 && e.getClickCount() == 2) {
 					int row = queueTable.convertRowIndexToModel(viewRow);
 					String status = tableModel.getValueAt(row, 3).toString();
-					if (!status.equals("Downloading...") && !status.equals("Loading...") && !status.equals("Completed")) {
+					if (!status.equals("Downloading...") && !status.equals("Loading...")
+							&& !status.equals("Completed")) {
 						manager.configurePendingTask(row);
 					}
 					return;
@@ -358,11 +452,11 @@ public class AppGUI extends JFrame {
 		JScrollPane tableScroll = new JScrollPane(queueTable);
 		queuePanel.add(tableScroll, BorderLayout.CENTER);
 
-		JPanel bottomContainer = new JPanel(new BorderLayout(5, 5));
-		bottomContainer.setBorder(BorderFactory.createEmptyBorder(0, 12, 12, 12));
+		JPanel bottomContainer = new JPanel(new BorderLayout(0, 10));
+		bottomContainer.setBorder(BorderFactory.createEmptyBorder(6, 20, 16, 20));
 
 		consolePanel = new JPanel(new BorderLayout(0, 4));
-		consolePanel.setBorder(BorderFactory.createTitledBorder("Technical details"));
+		consolePanel.setBorder(BorderFactory.createTitledBorder("Details"));
 		consoleLog = new JTextArea(7, 50);
 		consoleLog.setEditable(false);
 		consoleLog.setBackground(AppTheme.FIELD);
@@ -381,7 +475,7 @@ public class AppGUI extends JFrame {
 		consolePanel.add(detailActions, BorderLayout.SOUTH);
 		consolePanel.setVisible(false);
 
-		JPanel actionPanel = new JPanel(new BorderLayout(0, 5));
+		JPanel actionPanel = new JPanel(new BorderLayout(0, 10));
 		JPanel statusPanel = new JPanel(new BorderLayout(8, 0));
 		statusPanel.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 0));
 		statusDot = new JLabel("●");
@@ -404,7 +498,7 @@ public class AppGUI extends JFrame {
 		btnClearAll.setToolTipText("Remove every item from the queue (active downloads are kept)");
 		btnClearAll.putClientProperty("JButton.buttonType", "roundRect");
 
-		JPanel actionButtons = new JPanel(new GridLayout(1, 2, 8, 0));
+		JPanel actionButtons = new JPanel(new GridLayout(1, 2, 12, 0));
 		actionButtons.add(btnClearAll);
 		actionButtons.add(btnDownloadSelected);
 		actionPanel.add(statusPanel, BorderLayout.CENTER);
@@ -428,7 +522,24 @@ public class AppGUI extends JFrame {
 		btnOpenLogs.addActionListener(e -> openLogFolder());
 
 		add(topPanel, BorderLayout.NORTH);
-		add(queuePanel, BorderLayout.CENTER);
+		CardLayout viewLayout = new CardLayout();
+		JPanel views = new JPanel(viewLayout);
+		views.add(queuePanel, "downloads");
+		views.add(createLibraryPanel(), "library");
+		JToggleButton downloadsView = createViewButton("Downloads", false);
+		JToggleButton libraryView = createViewButton("Library", true);
+		ButtonGroup viewGroup = new ButtonGroup();
+		viewGroup.add(downloadsView);
+		viewGroup.add(libraryView);
+		downloadsView.setSelected(true);
+		JPanel viewNav = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		viewNav.setOpaque(false);
+		viewNav.add(downloadsView);
+		viewNav.add(libraryView);
+		brandPanel.add(viewNav, BorderLayout.EAST);
+		downloadsView.addActionListener(e -> viewLayout.show(views, "downloads"));
+		libraryView.addActionListener(e -> viewLayout.show(views, "library"));
+		add(views, BorderLayout.CENTER);
 		add(bottomContainer, BorderLayout.SOUTH);
 
 		btnHunt.addActionListener(e -> startHunting());
@@ -536,6 +647,256 @@ public class AppGUI extends JFrame {
 				logToConsole("=> [Error] Cannot access clipboard: " + ex.getMessage());
 			}
 		});
+	}
+
+	private JPanel createLibraryPanel() {
+		JPanel panel = new JPanel(new BorderLayout(8, 8));
+		panel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
+		JPanel heading = new JPanel(new BorderLayout(8, 0));
+		JTextField filter = new JTextField();
+		filter.putClientProperty("JTextField.placeholderText", "Search title or path...");
+		filter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon());
+		filter.putClientProperty("JTextField.showClearButton", true);
+		filter.setToolTipText("Filter the downloaded library");
+		heading.add(filter, BorderLayout.CENTER);
+		panel.add(heading, BorderLayout.NORTH);
+
+		libraryModel = new DefaultTableModel(new String[] { "#", "TITLE", "PATH", "FORMAT", "DOWNLOADED" }, 0) {
+			@Override
+			public boolean isCellEditable(int row, int column) {
+				return false;
+			}
+		};
+		libraryTable = new JTable(libraryModel);
+		DefaultTableCellRenderer libCenterRenderer = new DefaultTableCellRenderer();
+		libCenterRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+
+		TableCellRenderer libBaseHeader = libraryTable.getTableHeader().getDefaultRenderer();
+		TableCellRenderer libCenterHeader = (table, value, isSelected, hasFocus, row, column) -> {
+			Component c = libBaseHeader.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+			if (c instanceof JLabel) {
+				((JLabel) c).setHorizontalAlignment(SwingConstants.CENTER);
+			}
+			return c;
+		};
+
+		libraryTable.getColumnModel().getColumn(0).setPreferredWidth(UIScale.scale(50));
+		libraryTable.getColumnModel().getColumn(0).setMaxWidth(UIScale.scale(55));
+		libraryTable.getColumnModel().getColumn(0).setCellRenderer(libCenterRenderer);
+		libraryTable.getColumnModel().getColumn(0).setHeaderRenderer(libCenterHeader);
+
+		libraryTable.getColumnModel().getColumn(1).setPreferredWidth(UIScale.scale(220));
+
+		libraryTable.getColumnModel().getColumn(3).setMinWidth(UIScale.scale(110));
+		libraryTable.getColumnModel().getColumn(3).setPreferredWidth(UIScale.scale(125));
+		libraryTable.getColumnModel().getColumn(3).setMaxWidth(UIScale.scale(145));
+		libraryTable.getColumnModel().getColumn(3).setCellRenderer(libCenterRenderer);
+		libraryTable.getColumnModel().getColumn(3).setHeaderRenderer(libCenterHeader);
+
+		libraryTable.getColumnModel().getColumn(4).setPreferredWidth(UIScale.scale(150));
+		libraryTable.getColumnModel().getColumn(4).setMaxWidth(UIScale.scale(180));
+		filter.getDocument().addDocumentListener(new DocumentListener() {
+			private void apply() {
+				String query = filter.getText().trim();
+				librarySorter.setRowFilter(
+						query.isEmpty() ? null : RowFilter.regexFilter("(?i)" + Pattern.quote(query), 1, 2));
+			}
+
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				apply();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				apply();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				apply();
+			}
+		});
+		panel.add(new JScrollPane(libraryTable), BorderLayout.CENTER);
+
+		JButton play = new JButton("Play");
+		play.setEnabled(mpvExecutable != null);
+		play.setToolTipText(
+				mpvExecutable == null ? "Install mpv to enable playback" : "Play or stop the selected media in mpv");
+		JButton folder = new JButton("Folder");
+		JButton copy = new JButton("Copy path");
+		JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		actions.add(play);
+		actions.add(folder);
+		actions.add(copy);
+		panel.add(actions, BorderLayout.SOUTH);
+		play.addActionListener(e -> playSelectedLibraryItem());
+		folder.addActionListener(e -> withSelectedLibraryItem(item -> {
+			try {
+				Desktop.getDesktop().open(Path.of(item.localPath).getParent().toFile());
+			} catch (Exception ex) {
+				logToConsole("[Error] Cannot open media folder: " + ex.getMessage());
+			}
+		}));
+		copy.addActionListener(e -> withSelectedLibraryItem(item -> {
+			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(item.localPath), null);
+			logToConsole("=> [Library] Copied file path.");
+		}));
+		refreshLibraryTable();
+		return panel;
+	}
+
+	private JToggleButton createViewButton(String label, boolean library) {
+		JToggleButton button = new JToggleButton(label, new NavigationIcon(library));
+		button.setIconTextGap(UIScale.scale(6));
+		button.setToolTipText("Show " + label.toLowerCase());
+		button.putClientProperty("JButton.buttonType", "roundRect");
+		button.setFocusable(false);
+		button.setBackground(AppTheme.PANEL);
+		button.setForeground(AppTheme.TEXT_SOFT);
+		button.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(6), UIScale.scale(10), UIScale.scale(6),
+				UIScale.scale(10)));
+		button.addChangeListener(e -> {
+			button.setBackground(button.isSelected() ? AppTheme.RAISED : AppTheme.PANEL);
+			button.setForeground(button.isSelected() ? AppTheme.ACCENT : AppTheme.TEXT_SOFT);
+		});
+		return button;
+	}
+
+	private static final class NavigationIcon implements Icon {
+		private final boolean library;
+
+		private NavigationIcon(boolean library) {
+			this.library = library;
+		}
+
+		@Override
+		public int getIconWidth() {
+			return UIScale.scale(16);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return UIScale.scale(16);
+		}
+
+		@Override
+		public void paintIcon(java.awt.Component component, Graphics graphics, int x, int y) {
+			Graphics2D g = (Graphics2D) graphics.create();
+			g.setColor(component.getForeground());
+			g.setStroke(new java.awt.BasicStroke(Math.max(1f, UIScale.scale(1.4f)), java.awt.BasicStroke.CAP_ROUND,
+					java.awt.BasicStroke.JOIN_ROUND));
+			int s = UIScale.scale(13);
+			int left = x + (getIconWidth() - s) / 2;
+			int top = y + (getIconHeight() - s) / 2;
+			if (library) {
+				g.drawRoundRect(left + 1, top, s - 2, s, 2, 2);
+				g.drawLine(left + 4, top + 4, left + s - 4, top + 4);
+				g.drawLine(left + 4, top + 7, left + s - 4, top + 7);
+				g.drawLine(left + 4, top + 10, left + s - 6, top + 10);
+			} else {
+				g.drawRoundRect(left, top + 1, s, s - 2, 2, 2);
+				g.drawLine(left + 1, top + 4, left + 5, top + 7);
+				g.drawLine(left + 5, top + 7, left + 9, top + 4);
+			}
+			g.dispose();
+		}
+	}
+
+	private void refreshLibraryTable() {
+		if (libraryModel == null)
+			return;
+		libraryModel.setRowCount(0);
+		int row = 1;
+		for (LibraryItem item : libraryRepository.list()) {
+			libraryModel.addRow(new Object[] { row++, item.title, item.localPath,
+					(item.format == null ? "" : item.format.toUpperCase())
+							+ (item.resolution == null ? "" : " · " + item.resolution),
+					item.downloadedAt });
+		}
+	}
+
+	public void addLibraryItem(String sourceUrl, String savedPath, String format, String quality) {
+		try {
+			libraryRepository.recordDownload(sourceUrl, savedPath, format, quality);
+			refreshLibraryTable();
+		} catch (Exception e) {
+			logToConsole("[Library] Could not index download: " + e.getMessage());
+		}
+	}
+
+	private void withSelectedLibraryItem(Consumer<LibraryItem> action) {
+		int viewRow = libraryTable.getSelectedRow();
+		if (viewRow < 0) {
+			logToConsole("=> [Library] Select a media item first.");
+			return;
+		}
+		int row = libraryTable.convertRowIndexToModel(viewRow);
+		String path = libraryModel.getValueAt(row, 2).toString();
+		libraryRepository.list().stream().filter(item -> path.equals(item.localPath)).findFirst().ifPresent(action);
+	}
+
+	private void playSelectedLibraryItem() {
+		withSelectedLibraryItem(item -> {
+			try {
+				if (mpvProcess != null && mpvProcess.isAlive() && item.localPath.equals(playingPath)) {
+					mpvProcess.destroy();
+					mpvProcess = null;
+					playingPath = null;
+					logToConsole("=> [Library] Playback stopped.");
+					return;
+				}
+				if (!Files.isRegularFile(Path.of(item.localPath)))
+					throw new IllegalStateException("The media file no longer exists.");
+				if (mpvProcess != null && mpvProcess.isAlive())
+					mpvProcess.destroy();
+				boolean audio = "mp3".equalsIgnoreCase(item.format);
+				List<LibraryItem> items = libraryRepository.list();
+				List<String> command = new java.util.ArrayList<>();
+				command.add(mpvExecutable);
+				command.add("--");
+				command.add(item.localPath);
+				for (LibraryItem candidate : items) {
+					if (candidate.localPath.equals(item.localPath))
+						continue;
+					if (audio == "mp3".equalsIgnoreCase(candidate.format))
+						command.add(candidate.localPath);
+				}
+				mpvProcess = new ProcessBuilder(command).start();
+				playingPath = item.localPath;
+				libraryRepository.markPlayed(item);
+				logToConsole("=> [Library] Opened in mpv.");
+			} catch (Exception ex) {
+				logToConsole("[Error] " + ex.getMessage());
+			}
+		});
+	}
+
+	private static String findMpv() {
+		String executable = System.getProperty("os.name", "").toLowerCase().contains("win") ? "mpv.exe" : "mpv";
+		String path = System.getenv("PATH");
+		if (path != null) {
+			for (String directory : path.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+				Path candidate = Path.of(directory, executable);
+				if (Files.isRegularFile(candidate) && Files.isExecutable(candidate))
+					return candidate.toString();
+			}
+		}
+		List<Path> roots = new java.util.ArrayList<>();
+		roots.add(Path.of(System.getProperty("user.dir"), "tools"));
+		try {
+			Path code = Path.of(AppGUI.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+			Path base = Files.isDirectory(code) ? code : code.getParent();
+			if (base != null)
+				roots.add(base.resolve("tools"));
+		} catch (Exception ignored) {
+		}
+		for (Path root : roots) {
+			Path candidate = root.resolve(executable);
+			if (Files.isRegularFile(candidate) && Files.isExecutable(candidate))
+				return candidate.toString();
+		}
+		return null;
 	}
 
 	private void setInitialWindowSize() {

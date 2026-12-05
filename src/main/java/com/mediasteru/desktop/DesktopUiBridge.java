@@ -94,6 +94,15 @@ public class DesktopUiBridge implements DownloadUiBridge {
 	}
 
 	@Override
+	public void onLibraryItemAdded(String sourceUrl, String savedPath, String format, String quality) {
+		if (gui != null) {
+			SwingUtilities.invokeLater(() -> {
+				if (gui != null) gui.addLibraryItem(sourceUrl, savedPath, format, quality);
+			});
+		}
+	}
+
+	@Override
 	public void onStreamCaptured(String url, int rowIndex) {
 		try {
 			Toolkit.getDefaultToolkit().beep();

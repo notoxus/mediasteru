@@ -170,6 +170,7 @@ public class DownloadManager {
 							if (uiBridge != null) {
 								uiBridge.onQueueItemStatusUpdated(currentRow, "Completed", "100%");
 								uiBridge.onLog(">> Download completed: " + savedPath);
+								uiBridge.onLibraryItemAdded(task.url, savedPath, task.format, task.quality);
 							}
 						}
 

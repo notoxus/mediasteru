@@ -15,6 +15,8 @@ public interface DownloadUiBridge {
 
 	void onLog(String message);
 
+	void onLibraryItemAdded(String sourceUrl, String savedPath, String format, String quality);
+
 	void onStreamCaptured(String url, int rowIndex);
 
 	DownloadOptions promptDownloadOptions(String promptMessage);
