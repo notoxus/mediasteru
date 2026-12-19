@@ -153,9 +153,37 @@ jobs:
               if (!asset) throw new Error(`Missing ${name} asset for ${target}`);
               const source = path.join("tools", asset.output);
               if (!fs.existsSync(source)) throw new Error(`Missing synchronized tool: ${source}`);
-              fs.copyFileSync(source, path.join("dist/MediaSteru/tools", asset.output));
+              const destination = path.join("dist/MediaSteru/tools", asset.output);
+              fs.copyFileSync(source, destination);
+              if (process.platform !== "win32") fs.chmodSync(destination, 0o755);
             }
           '
+
+      - name: Smoke test packaged dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          JRE_DIRECTORY: ${{ matrix.jre }}
+        run: |
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & "$env:GITHUB_WORKSPACE/dist/MediaSteru/$env:JRE_DIRECTORY/bin/java.exe" `
+              -jar "$env:GITHUB_WORKSPACE/dist/MediaSteru/MediaSteru.jar" --dependency-smoke-test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Smoke test packaged dependencies (macOS/Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          JRE_DIRECTORY: ${{ matrix.jre }}
+        run: >-
+          "$GITHUB_WORKSPACE/dist/MediaSteru/$JRE_DIRECTORY/bin/java"
+          -jar "$GITHUB_WORKSPACE/dist/MediaSteru/MediaSteru.jar"
+          --dependency-smoke-test
 
       - name: Smoke test packaged desktop app (Windows)
         if: runner.os == 'Windows'

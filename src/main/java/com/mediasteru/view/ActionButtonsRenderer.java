@@ -65,7 +65,6 @@ public class ActionButtonsRenderer extends JPanel implements TableCellRenderer {
 		g2.dispose();
 	}
 
-	/** Pill button: a faint resting outline so it reads as clickable; tint + accent text on hover. */
 	private void drawFlatButton(Graphics2D g2, int x, int width, int h, String text, boolean hovered, Color accent) {
 		int y = UIScale.scale(4);
 		int btnH = h - UIScale.scale(8);

@@ -49,20 +49,28 @@ public final class ToolPaths {
 		} catch (Exception ignored) {
 		}
 
+		File packagedTools = new File(jarDir, "tools");
+		for (String fileName : fileNames) {
+			File packagedTool = new File(packagedTools, fileName);
+			if (packagedTool.isFile()) {
+				return packagedTool.getAbsolutePath();
+			}
+		}
+
 		File devTools = new File(projectRoot, "tools");
 		for (String fileName : fileNames) {
-			File toolInDevFolder = new File(devTools, fileName);
-			if (toolInDevFolder.exists()) {
-				return toolInDevFolder.getAbsolutePath();
+			File devTool = new File(devTools, fileName);
+			if (devTool.isFile()) {
+				return devTool.getAbsolutePath();
 			}
 		}
 		for (String fileName : fileNames) {
-			File toolInJarDir = new File(jarDir, fileName);
-			if (toolInJarDir.exists()) {
-				return toolInJarDir.getAbsolutePath();
+			File legacyTool = new File(jarDir, fileName);
+			if (legacyTool.isFile()) {
+				return legacyTool.getAbsolutePath();
 			}
 		}
-		File destinationDirectory = devTools.isDirectory() ? devTools : new File(jarDir);
+		File destinationDirectory = devTools.isDirectory() ? devTools : packagedTools;
 		return new File(destinationDirectory, fileNames.get(0)).getAbsolutePath();
 	}
 }

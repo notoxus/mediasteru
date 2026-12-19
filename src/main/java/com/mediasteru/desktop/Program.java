@@ -1,5 +1,10 @@
 package com.mediasteru.desktop;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
@@ -11,6 +16,7 @@ import com.mediasteru.controller.DependencyManager;
 import com.mediasteru.controller.DownloadManager;
 import com.mediasteru.controller.LocalHttpServer;
 import com.mediasteru.controller.NecessaryToolsAdapter;
+import com.mediasteru.controller.ToolPaths;
 import com.mediasteru.view.AppGUI;
 import com.mediasteru.view.AppTheme;
 
@@ -23,6 +29,10 @@ public class Program {
 		if (args.length == 1 && "--server".equals(args[0])) {
 			System.setProperty("java.awt.headless", "true");
 			startHeadlessServer();
+			return;
+		}
+		if (args.length == 1 && "--dependency-smoke-test".equals(args[0])) {
+			verifyPackagedTools();
 			return;
 		}
 
@@ -94,6 +104,44 @@ public class Program {
 				System.exit(1);
 			}
 		});
+	}
+
+	private static void verifyPackagedTools() {
+		List<List<String>> tools = List.of(
+				List.of("ytdlp", "--version"),
+				List.of("ffmpeg", "-version"),
+				List.of("deno", "--version"));
+
+		for (List<String> tool : tools) {
+			String toolName = tool.get(0);
+			File executable = new File(ToolPaths.get(toolName));
+			if (!executable.isFile()) {
+				throw new IllegalStateException("Packaged tool is missing: " + executable);
+			}
+
+			List<String> command = new ArrayList<>();
+			command.add(executable.getAbsolutePath());
+			command.addAll(tool.subList(1, tool.size()));
+			try {
+				Process process = new ProcessBuilder(command)
+						.redirectErrorStream(true)
+						.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+						.start();
+				if (!process.waitFor(30, TimeUnit.SECONDS)) {
+					process.destroyForcibly();
+					throw new IllegalStateException("Packaged tool timed out: " + executable);
+				}
+				if (process.exitValue() != 0) {
+					throw new IllegalStateException("Packaged tool failed to start: " + executable);
+				}
+				System.out.println("[Dependency smoke test] OK: " + toolName);
+			} catch (InterruptedException error) {
+				Thread.currentThread().interrupt();
+				throw new IllegalStateException("Interrupted while checking packaged tool: " + executable, error);
+			} catch (java.io.IOException error) {
+				throw new IllegalStateException("Could not run packaged tool: " + executable, error);
+			}
+		}
 	}
 
 	private static void configureUiScale() {
